@@ -696,7 +696,11 @@ export class VisaoProjetoComponent implements OnInit, OnDestroy {
       if (s) {
         y = R.secao(doc, y, 'Situação financeira', cab);
         y = R.kpis(doc, y, [
-          { rotulo: 'Recursos recebidos', valor: R.brl(s.entradas), base: 'créditos no período' },
+          // O mesmo total que a tela mostra: recurso do Termo mais o que foi
+          // destinado ao projeto. É o denominador da execução e a base do
+          // saldo — os três KPIs têm de fechar entre si.
+          { rotulo: 'Recursos disponíveis', valor: R.brl(s.baseExecucao),
+            base: s.rendDestinados || s.srOpBasica ? 'Termo + destinado ao projeto' : 'créditos no período' },
           { rotulo: 'Despesas executadas', valor: R.brl(s.saidas), base: 'débitos válidos' },
           { rotulo: 'Saldo financeiro', valor: R.brl(s.saldo), base: 'disponível - executado' },
           { rotulo: 'Execução', valor: `${s.execucao.toFixed(1)}%`, base: 'executado ÷ disponível' },
@@ -710,7 +714,7 @@ export class VisaoProjetoComponent implements OnInit, OnDestroy {
         }
 
         // A base por extenso: um percentual que não se confere não presta contas.
-        const partes = [`${R.brl(s.entradas)} recebidos`];
+        const partes = [`${R.brl(s.entradas)} de recurso do Termo`];
         if (s.srOpBasica) partes.push(`${R.brl(s.srOpBasica)} de saldos remanescentes de outros projetos`);
         if (s.rendDestinados) partes.push(`${R.brl(s.rendDestinados)} de rendimentos destinados`);
         y = R.nota(doc, y,

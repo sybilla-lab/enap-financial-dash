@@ -186,9 +186,15 @@
           <div class="kpi-icon-wrap"><mat-icon>south</mat-icon></div>
           <div class="kpi-data">
             <span class="kpi-label">Total Recebido</span>
-            <span class="kpi-value text-green">{{ snapshot.entradas | currency:'BRL':'symbol':'1.2-2' }}</span>
-            @if (snapshot.srOpBasica > 0) {
-              <span class="kpi-sublabel text-teal">+ {{ snapshot.srOpBasica | currency:'BRL':'symbol':'1.2-2' }} SR de outros projetos</span>
+            <!-- Tudo que o projeto tem para gastar, que é o que o Saldo
+                 Disponível ao lado já descontava: exibir só o recurso do Termo
+                 deixava a linha sem fechar — na Plataforma Desafio 3.0,
+                 R$ 273.000,00 menos R$ 362.273,65 de execução não dá os
+                 R$ 60.728,46 mostrados. A composição fica escrita embaixo para
+                 que o rendimento destinado não se leia como receita nova. -->
+            <span class="kpi-value text-green">{{ snapshot.baseExecucao | currency:'BRL':'symbol':'1.2-2' }}</span>
+            @if (snapshot.srOpBasica > 0 || snapshot.rendDestinados > 0) {
+              <span class="kpi-sublabel text-teal">{{ snapshot.entradas | currency:'BRL':'symbol':'1.2-2' }} do Termo@if (snapshot.srOpBasica > 0) { + {{ snapshot.srOpBasica | currency:'BRL':'symbol':'1.2-2' }} de saldos remanescentes }@if (snapshot.rendDestinados > 0) { + {{ snapshot.rendDestinados | currency:'BRL':'symbol':'1.2-2' }} de rendimentos destinados }</span>
             }
           </div>
         </mat-card-content>
