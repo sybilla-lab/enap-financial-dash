@@ -342,7 +342,19 @@ export interface ProjetoOficio {
   destinado: number;              // cedido + destinação própria
   transferidoCedido: number;
   transferidoRecebido: number;
+  /** Rendimento próprio que ESTE projeto destinou — conta no que ele abriu mão. */
   destinacaoPropria: number;
+  /**
+   * Destinação própria recebida: o executor moveu rendimento dele para a
+   * finalidade que este projeto abriga.
+   *
+   * É o mesmo dinheiro de `destinacaoPropria`, visto do outro lado. Separar os
+   * dois é o que impede o valor de sumir: a destinação do Ofício nº 04/2026 sai
+   * da Operação Básica (origem) e entra na Plataforma Desafio 3.0 (destino), e
+   * uma carteira montada só por origem deixava a Plataforma R$ 37.476,59 abaixo
+   * do que ela de fato administra.
+   */
+  propriaRecebida: number;
   saldoLivreAposOficio: number;   // logo após o corte
   novosRendimentos: number;       // gerados a partir da competência de efeito
   saldoLivreAtual: number;

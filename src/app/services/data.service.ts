@@ -2043,8 +2043,20 @@ export class DataService {
       .map(p => {
         const cedido = somar(m => transferencia(m) && m.origem === p);
         const recebido = somar(m => transferencia(m) && m.destino === p);
+        /**
+         * Duas pontas da mesma destinação, e as duas precisam existir.
+         *
+         * `propria` é o que o projeto abriu mão (origem) e entra no `destinado`
+         * dele; `propriaRecebida` é o que chegou à finalidade (destino) e entra
+         * na carteira. No Ofício nº 04/2026 a destinação sai da Operação Básica
+         * e entra na Plataforma Desafio 3.0: somar só por origem dava à
+         * Plataforma R$ 112.525,52 de carteira, R$ 37.476,59 abaixo dos
+         * R$ 150.002,11 que ela administra, com utilizado zerado porque os
+         * pagamentos também são lançados com origem na Operação Básica.
+         */
         const propria = somar(m => m.tipo === this.TIPO_DESTINACAO_PROPRIA && m.origem === p);
-        const utilizado = somar(m => m.tipo === this.TIPO_UTILIZACAO && m.origem === p);
+        const propriaRecebida = somar(m => m.tipo === this.TIPO_DESTINACAO_PROPRIA && m.destino === p);
+        const utilizado = somar(m => m.tipo === this.TIPO_UTILIZACAO && m.destino === p);
         const recalculado = cent(corte.ate.get(p) ?? 0);
         const documental = fotografia?.projetos.get(p)?.acumuladoDocumental;
         // O checkpoint é lido da memória; o recálculo fica ao lado, para
@@ -2074,13 +2086,16 @@ export class DataService {
           transferidoCedido: cedido,
           transferidoRecebido: recebido,
           destinacaoPropria: propria,
+          propriaRecebida,
           saldoLivreAposOficio: cent(historico - destinado),
           novosRendimentos: novos,
           saldoLivreAtual: cent(historico - destinado + novos),
-          carteiraSobGestao: cent(recebido + propria),
+          // A carteira é do destino: tudo que foi destinado à finalidade que
+          // este projeto abriga, menos o que já foi pago contra ela.
+          carteiraSobGestao: cent(recebido + propriaRecebida),
           utilizado,
-          carteiraDisponivel: cent(recebido + propria - utilizado),
-          participa: destinado > 0 || recebido > 0,
+          carteiraDisponivel: cent(recebido + propriaRecebida - utilizado),
+          participa: destinado > 0 || recebido > 0 || propriaRecebida > 0,
         };
       })
       .filter(p => p.historicoAteDataBase !== 0 || p.novosRendimentos !== 0 || p.participa)

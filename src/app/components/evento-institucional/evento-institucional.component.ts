@@ -6,7 +6,7 @@ import { OficioRendimentos, ProjetoOficio } from '../../models/lancamento.model'
 import { competenciaKey } from '../../services/rateio-rendimentos';
 
 /** Papel do projeto no evento — decide o texto e a cor da faixa. */
-export type PapelEvento = 'executor' | 'cedente' | 'preservado';
+export type PapelEvento = 'executor' | 'cedente';
 
 export interface ItemFaixa {
   rotulo: string;
@@ -92,7 +92,15 @@ export class EventoInstitucionalComponent {
     if (!p) return null;
     if (p.carteiraSobGestao > 0) return this.executor(o, p);
     if (p.destinado > 0) return this.cedente(o, p);
-    if (p.historicoAteDataBase > 0) return this.preservado(o, p);
+    /**
+     * Quem não participou não ganha faixa.
+     *
+     * O card de "não participou da realocação" ocupava o topo do projeto para
+     * dizer que nada aconteceu ali — e no Alimenta, que é o maior saldo da
+     * carteira, empurrava os números que importam para baixo da dobra. A
+     * ausência do evento já é a informação; o saldo preservado continua na
+     * página de Rendimentos, que é onde ele se lê junto da série.
+     */
     return null;
   }
 
@@ -152,8 +160,8 @@ export class EventoInstitucionalComponent {
       itens: [
         { rotulo: 'Recebido de outros projetos', valor: p.transferidoRecebido, tom: 'transf' as const,
           ajuda: 'Entrada líquida interprojetos. Não é receita nova do convênio.' },
-        { rotulo: 'Rendimento próprio destinado', valor: p.destinacaoPropria, tom: 'propria' as const,
-          ajuda: 'Saldo que já era do projeto e mudou de livre para destinado. Não somar ao recebido.' },
+        { rotulo: 'Rendimento próprio destinado', valor: p.propriaRecebida, tom: 'propria' as const,
+          ajuda: 'Rendimento que o executor já tinha e moveu de livre para destinado a esta finalidade. Não é entrada nova de caixa.' },
         { rotulo: 'Total destinado', valor: p.carteiraSobGestao, tom: 'transf' as const },
         { rotulo: 'Utilizado', valor: p.utilizado, tom: 'usado' as const,
           ajuda: 'Pagamentos já realizados com o saldo destinado.' },
@@ -185,20 +193,4 @@ export class EventoInstitucionalComponent {
     };
   }
 
-  private preservado(o: OficioRendimentos, p: ProjetoOficio) {
-    return {
-      ...this.base(o),
-      papel: 'preservado' as PapelEvento,
-      deriva: this.notaDeriva(p),
-      titulo: 'Não participou da realocação de rendimentos',
-      texto:
-        `O saldo acumulado até ${o.dataBase} foi preservado integralmente no corte de ` +
-        `${this.mesAno(o.competenciaEfeito)}, e os rendimentos posteriores seguem acumulando normalmente.`,
-      itens: [
-        { rotulo: `Saldo preservado em ${o.dataBase}`, valor: p.historicoAteDataBase, tom: 'livre' as const },
-        { rotulo: `Novos rendimentos desde ${this.mesAno(o.competenciaEfeito)}`, valor: p.novosRendimentos, tom: 'livre' as const },
-        { rotulo: 'Saldo livre atual', valor: p.saldoLivreAtual, tom: 'livre' as const },
-      ] as ItemFaixa[],
-    };
-  }
 }
