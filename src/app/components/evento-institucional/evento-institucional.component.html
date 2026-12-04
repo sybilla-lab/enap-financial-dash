@@ -16,7 +16,9 @@
     </div>
 
     <h3 class="ev-titulo">{{ d.titulo }}</h3>
-    <p class="ev-texto">{{ d.texto }}</p>
+    @if (d.texto) {
+      <p class="ev-texto">{{ d.texto }}</p>
+    }
 
     <dl class="ev-itens">
       @for (i of d.itens; track i.rotulo) {

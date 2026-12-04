@@ -148,25 +148,39 @@ export class EventoInstitucionalComponent {
            `registrada para auditoria.`;
   }
 
+  /**
+   * O card de quem RECEBEU a destinação.
+   *
+   * Tudo que está aqui veio de fora: a Plataforma Desafio 3.0 não tinha caixa
+   * nem rendimento próprio antes do Ofício nº 04/2026. Separar uma parcela
+   * como "rendimento próprio destinado" invertia o sentido — o rendimento era
+   * próprio da Operação Básica, que o destinou, e no card do destino isso lia
+   * como se a Plataforma tivesse gerado R$ 37.476,59. A composição por origem
+   * continua disponível, na ajuda do item, onde não vira rótulo errado.
+   *
+   * Sem nota de deriva: ela fala do acumulado até a data-base, que este card
+   * não exibe.
+   */
   private executor(o: OficioRendimentos, p: ProjetoOficio) {
+    const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const composicao = p.propriaRecebida > 0 && p.transferidoRecebido > 0
+      ? `${brl(p.transferidoRecebido)} transferidos de outros projetos e ${brl(p.propriaRecebida)} ` +
+        `destinados pela ${o.projetoExecutor}, que executa. Não é receita nova do convênio.`
+      : 'Entrada líquida interprojetos. Não é receita nova do convênio.';
+
     return {
       ...this.base(o),
       papel: 'executor' as PapelEvento,
-      deriva: this.notaDeriva(p),
-      titulo: `Executa a destinação para ${o.finalidade}`,
-      texto:
-        `Recebeu saldos de rendimentos de outros projetos e destinou rendimento próprio à ${o.finalidade}. ` +
-        `O saldo destinado só diminui com pagamento vinculado pelo número — nenhum outro débito o consome.`,
+      deriva: null as string | null,
+      titulo: `Rendimentos destinados para ${o.finalidade}`,
+      texto: '',
       itens: [
-        { rotulo: 'Recebido de outros projetos', valor: p.transferidoRecebido, tom: 'transf' as const,
-          ajuda: 'Entrada líquida interprojetos. Não é receita nova do convênio.' },
-        { rotulo: 'Rendimento próprio destinado', valor: p.propriaRecebida, tom: 'propria' as const,
-          ajuda: 'Rendimento que o executor já tinha e moveu de livre para destinado a esta finalidade. Não é entrada nova de caixa.' },
-        { rotulo: 'Total destinado', valor: p.carteiraSobGestao, tom: 'transf' as const },
+        { rotulo: 'Recebido de outros projetos', valor: p.carteiraSobGestao, tom: 'transf' as const,
+          ajuda: composicao },
         { rotulo: 'Utilizado', valor: p.utilizado, tom: 'usado' as const,
           ajuda: 'Pagamentos já realizados com o saldo destinado.' },
         { rotulo: 'Saldo a utilizar', valor: p.carteiraDisponivel, tom: 'disp' as const,
-          ajuda: 'Reservado à finalidade e ainda não pago. Já faz parte do saldo disponível — não se soma de novo.' },
+          ajuda: 'Reservado à finalidade e ainda não pago. O saldo só diminui com pagamento vinculado pelo número — nenhum outro débito o consome.' },
       ] as ItemFaixa[],
     };
   }

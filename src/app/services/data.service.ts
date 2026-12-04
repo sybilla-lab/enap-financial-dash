@@ -1214,8 +1214,9 @@ export class DataService {
       utilizacoes: this.getUtilizacoesComCompetencia(),
       saldos: this.saldos$,
       status: this.status$,
+      movimentacoes: this.getMovimentacoesRendimentos(),
     }).pipe(
-      map(({ utilizacoes, saldos, status }) => {
+      map(({ utilizacoes, saldos, status, movimentacoes }) => {
         const eventos: EventoHistorico[] = [];
 
         utilizacoes.forEach(u => {
@@ -1229,7 +1230,7 @@ export class DataService {
             valor: u.valor,
             fonte: `bloco J:L da aba Rendimentos, exercício ${u.ano}` +
               (u.origemCompetencia ? ` — competência pelo ${u.origemCompetencia}` : ''),
-            detalhe: this.detalheDestinacao(u),
+            detalhe: this.detalheDestinacao(u, movimentacoes),
           });
         });
 
@@ -1314,7 +1315,58 @@ export class DataService {
    * de Rendimentos, longe dos demais acontecimentos e sem data. Ele descreve um
    * evento, então o lugar dele é a linha do tempo, junto do valor que explica.
    */
-  private detalheDestinacao(u: UtilizacaoRendimento): string | undefined {
+  /**
+   * Quem destinou, e quanto, por projeto de origem.
+   *
+   * O bloco J:L registra só o total que chegou ao destino — R$ 150.002,11 na
+   * Plataforma Desafio 3.0 — e o evento ficava sem dizer de onde veio. As
+   * origens estão na aba de movimentações, uma linha por projeto cedente mais
+   * a destinação própria de quem executa.
+   */
+  private origensDaDestinacao(
+    u: UtilizacaoRendimento,
+    movimentacoes: MovimentacaoRendimento[],
+  ): string | undefined {
+    if (!u.competencia) return undefined;
+    const alvo = this.mesKeyLocal(u.competencia);
+
+    const doEvento = movimentacoes.filter(m =>
+      m.status.toLowerCase().trim() === 'vigente' &&
+      m.destino === u.projeto &&
+      (m.tipo === this.TIPO_TRANSFERENCIA || m.tipo === this.TIPO_DESTINACAO_PROPRIA) &&
+      competenciaKey(m.competencia) === alvo
+    );
+    if (!doEvento.length) return undefined;
+
+    const lista = (ms: MovimentacaoRendimento[]) =>
+      ms.map(m => `${m.origem} ${this.brlLocal(m.valor)}`).join('; ');
+
+    const cedidos = doEvento.filter(m => m.tipo === this.TIPO_TRANSFERENCIA);
+    const proprios = doEvento.filter(m => m.tipo === this.TIPO_DESTINACAO_PROPRIA);
+
+    const partes: string[] = [];
+    if (cedidos.length) {
+      partes.push(
+        `${cedidos.length === 1 ? 'Transferido por' : 'Transferido por'} ${lista(cedidos)}` +
+        ` — saldo que pertencia a ${cedidos.length === 1 ? 'esse projeto' : 'esses projetos'} e passou ao destino.`
+      );
+    }
+    if (proprios.length) {
+      partes.push(
+        `Destinação própria de ${lista(proprios)} — rendimento que já era ` +
+        `${proprios.length === 1 ? 'desse projeto' : 'desses projetos'} e mudou de livre para destinado, sem movimento de caixa.`
+      );
+    }
+    return partes.join(' ');
+  }
+
+  private detalheDestinacao(
+    u: UtilizacaoRendimento,
+    movimentacoes: MovimentacaoRendimento[] = [],
+  ): string | undefined {
+    const origens = this.origensDaDestinacao(u, movimentacoes);
+    if (origens) return origens;
+
     if (u.projeto === 'Operação Básica') {
       return 'No Transferegov, o recurso saiu como premiações do Impulso Regional. A ' +
         'Operação Básica havia consumido saldo daquele projeto, e o pagamento das ' +
