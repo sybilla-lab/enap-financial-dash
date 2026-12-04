@@ -316,9 +316,13 @@
                     {{ p.pctLivre | number:'1.1-1' }}% do livre
                   </span>
                   @if (p.destinado > 0) {
+                  <!-- O valor no próprio selo: "destinou" sozinho dizia que
+                       houve destinação sem dizer quanto, e quanto é a
+                       pergunta — a diferença entre o rendimento gerado e o
+                       saldo livre ao lado. -->
                   <span class="proj-tag-corte"
-                    [matTooltip]="'Destinou ' + (p.destinado | currency:'BRL':'symbol':'1.2-2') + ' em ' + (oficio?.dataBase ?? '') + '. O saldo livre mostra o rendimento gerado depois do corte.'">
-                    destinou
+                    [matTooltip]="'Destinado em ' + (oficio?.dataBase ?? '') + ' pelo ' + (oficio?.documento ?? 'ofício') + '. O saldo livre ao lado é o rendimento gerado depois do corte.'">
+                    destinou {{ p.destinado | currency:'BRL':'symbol':'1.0-2' }}
                   </span>
                   }
                 </div>
@@ -392,6 +396,28 @@
                           {{ p.totalAcumulado | currency:'BRL':'symbol':'1.2-2' }}
                         </td>
                       </tr>
+                      @if (p.destinado > 0) {
+                      <!-- A conta por extenso: sem ela, o total da tabela e o
+                           saldo livre do cabeçalho pareciam dois números em
+                           desacordo para a mesma coisa. -->
+                      <tr class="verif-row verif-destinado">
+                        <td colspan="3" class="verif-lbl">
+                          <mat-icon>call_split</mat-icon>
+                          Destinado em {{ oficio?.dataBase }} à {{ oficio?.finalidade }}
+                        </td>
+                        <td class="num verif-total">
+                          −{{ p.destinado | currency:'BRL':'symbol':'1.2-2' }}
+                        </td>
+                      </tr>
+                      <tr class="verif-row verif-livre">
+                        <td colspan="3" class="verif-lbl">
+                          <mat-icon>savings</mat-icon> Saldo livre
+                        </td>
+                        <td class="num verif-total">
+                          {{ p.saldoLivre | currency:'BRL':'symbol':'1.2-2' }}
+                        </td>
+                      </tr>
+                      }
                     </tbody>
                   </table>
                 </div>

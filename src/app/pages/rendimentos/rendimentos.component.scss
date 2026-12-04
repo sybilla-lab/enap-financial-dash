@@ -1189,6 +1189,21 @@
   color: #10b981;
 }
 
+/* A conta em três linhas: gerado, menos o destinado, igual ao saldo livre.
+   O destinado é saída, então sai do verde; o saldo livre fecha a conta e
+   repete o número do cabeçalho do projeto, por isso ganha o traço de total. */
+.verif-destinado td {
+  background: rgba(245,158,11,0.05);
+  border-top-color: rgba(245,158,11,0.15);
+  .verif-lbl, .verif-total { color: #f59e0b; }
+}
+.verif-livre td {
+  background: rgba(99,102,241,0.06);
+  border-top: 1px solid rgba(99,102,241,0.22);
+  .verif-lbl, .verif-total { color: var(--accent-primary); }
+  .verif-total { font-size: 13px; }
+}
+
 // rodapé de verificação global
 .hist-footer {
   margin-top: 4px;
