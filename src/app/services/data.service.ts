@@ -1,5 +1,6 @@
-import { Injectable } from "@angular/core";
+import { Injectable, PLATFORM_ID, inject } from "@angular/core";
 import { HttpClient } from "@angular/common/http";
+import { isPlatformBrowser } from "@angular/common";
 import { BehaviorSubject, Observable, forkJoin, map, combineLatest, of, catchError, shareReplay, switchMap } from "rxjs";
 import * as Papa from "papaparse";
 import {
@@ -104,8 +105,30 @@ export class DataService {
     },
   };
 
+  /**
+   * O prerender não busca planilha.
+   *
+   * A build de produção pré-renderiza as rotas, e o Angular só considera a
+   * página pronta quando não há tarefa pendente — inclusive HTTP. Com as abas
+   * publicadas do Google Sheets no caminho, /visao-projeto passou a estourar
+   * os 30 s do prerender e derrubava o deploy inteiro, por dado que o
+   * resultado nem guarda: o workflow publica o shell de CSR
+   * (`index.csr.html`) e o navegador refaz as buscas de qualquer modo.
+   *
+   * No servidor os fluxos ficam nos valores vazios iniciais; no navegador nada
+   * muda.
+   */
+  private readonly ehNavegador = isPlatformBrowser(inject(PLATFORM_ID));
+
   constructor(private http: HttpClient) {
-    this.carregarDados();
+    if (this.ehNavegador) this.carregarDados();
+  }
+
+  /** Série vazia — o que o servidor devolve no lugar de uma busca. */
+  private serieVazia(): SerieRealizada {
+    return {
+      porCompetencia: new Map(), projecoes: new Map(), competencias: [], projetos: [], corte: '', avisos: [],
+    };
   }
 
   private carregarDados(): void {
@@ -1397,6 +1420,7 @@ export class DataService {
    */
   getFotografiasDocumentais(): Observable<FotografiaDocumental[]> {
     if (this.fotografias$) return this.fotografias$;
+    if (!this.ehNavegador) return (this.fotografias$ = of([] as FotografiaDocumental[]));
     this.fotografias$ = this.http.get(environment.memoriasEnapUrl, { responseType: 'text' }).pipe(
       // Aba não publicada responde 200 com a página de login, não com erro.
       map(csv => (csv.includes('MEMÓRIAS PRESERVADAS') ? this.parseMemoriasEnap(csv) : [])),
@@ -1544,6 +1568,7 @@ export class DataService {
    */
   getSerieRealizada(): Observable<SerieRealizada> {
     if (this.serieRealizada$) return this.serieRealizada$;
+    if (!this.ehNavegador) return (this.serieRealizada$ = of(this.serieVazia()));
 
     const corte$ = this.http.get(environment.controleIntegracoesUrl, { responseType: 'text' }).pipe(
       map(csv => {
@@ -1808,6 +1833,7 @@ export class DataService {
 
   getMovimentacoesRendimentos(): Observable<MovimentacaoRendimento[]> {
     if (this.movimentacoes$) return this.movimentacoes$;
+    if (!this.ehNavegador) return (this.movimentacoes$ = of([] as MovimentacaoRendimento[]));
 
     const doJson = this.http.get<OficioRendimentos>(this.MOVIMENTACOES_FALLBACK).pipe(
       map(o => o?.movimentacoes ?? []),
@@ -2185,6 +2211,8 @@ export class DataService {
    * zero silencioso.
    */
   getOrcamentoRendimentos(): Observable<Map<string, number>> {
+    if (!this.ehNavegador) return of(new Map<string, number>());
+
     const legado = this.http.get(this.ORCAMENTO_BASE, { responseType: 'text' }).pipe(
       map(csv => this.parseOrcamentoRendimentos(csv)),
       catchError(() => of(new Map<string, number>()))
