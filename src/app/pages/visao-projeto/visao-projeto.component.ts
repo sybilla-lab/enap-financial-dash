@@ -14,7 +14,8 @@ import ChartDataLabels from "chartjs-plugin-datalabels";
 import { DragDropModule, CdkDragDrop, moveItemInArray } from "@angular/cdk/drag-drop";
 import { RelatorioPdfService, CabecalhoRelatorio } from "../../services/relatorio-pdf.service";
 import { EventoInstitucionalComponent } from "../../components/evento-institucional/evento-institucional.component";
-import { OficioRendimentos, TransferenciaRendimento, SerieOficialProjeto } from "../../models/lancamento.model";
+import { OficioRendimentos, TransferenciaRendimento, SerieOficialProjeto,
+         ProdutoMdic, FonteProdutosMdic } from "../../models/lancamento.model";
 import {
   ratearRendimentos,
   PROJETOS_SEM_ATRIBUICAO_RENDIMENTOS,
@@ -159,6 +160,20 @@ export class VisaoProjetoComponent implements OnInit, OnDestroy {
   get totalFiltrosAtivos(): number {
     return (this.dataInicio ? 1 : 0) + (this.dataFim ? 1 : 0);
   }
+
+  /**
+   * Execução por produto da Parceria MDIC.
+   *
+   * O teto vem da planilha de origem e é integral — não responde ao filtro de
+   * período. O realizado responde: é recalculado sobre os mesmos lançamentos
+   * filtrados que alimentam o restante da tela.
+   */
+  produtosMdic: ProdutoMdic[] = [];
+  mdicTotais = { teto: 0, realizado: 0, saldo: 0, percentual: 0, pagamentos: 0 };
+  /** Soma dos produtos e dos sem vínculo bate com o executado do projeto. */
+  mdicConfere = true;
+  avisosMdic: string[] = [];
+  private fonteMdic: FonteProdutosMdic | null = null;
 
   allLancamentos: Lancamento[] = [];
   statusMap = new Map<string, string>();
@@ -508,6 +523,12 @@ export class VisaoProjetoComponent implements OnInit, OnDestroy {
     this.dataService.getTransferenciasRendimentos().subscribe(t => {
       this.rendTransferencias = t;
       this.computarRendimentosAtribuidos();
+    });
+
+    this.dataService.getProdutosMdic().subscribe(f => {
+      this.fonteMdic = f;
+      this.avisosMdic = f.avisos;
+      this.processData();
     });
 
     this.dataService.getSerieOficialPorProjeto().subscribe(o => {
@@ -993,6 +1014,14 @@ export class VisaoProjetoComponent implements OnInit, OnDestroy {
 
     this.renderCharts(filtered);
 
+    if (this.projetoSelecionado === "Parceria MDIC") {
+      this.calcularProdutosMdic(filtered);
+    } else {
+      this.produtosMdic = [];
+      this.mdicTotais = { teto: 0, realizado: 0, saldo: 0, percentual: 0, pagamentos: 0 };
+      this.mdicConfere = true;
+    }
+
     if (this.projetoSelecionado === "Alimenta +1000 Cidades") {
       this.calcularExecucaoProdutos(filtered);
     } else {
@@ -1115,6 +1144,90 @@ export class VisaoProjetoComponent implements OnInit, OnDestroy {
     this.totalRendimentoAtribuido = rateio.acumulado.get(proj) ?? 0;
     const ultimo = this.rendimentosAtribuidos[this.rendimentosAtribuidos.length - 1];
     if (ultimo) ultimo.rendimentoAcumulado = this.totalRendimentoAtribuido;
+  }
+
+  /**
+   * Classifica a execução da Parceria MDIC pelos três produtos.
+   *
+   * A ligação é o Nº pag: cada despesa da Base procura o seu produto na aba
+   * "Lançamentos" da planilha de origem. Pagamento sem correspondência não
+   * some nem vira produto — fica numa linha própria, "Sem produto vinculado",
+   * e continua somando no total do projeto. Assim cada pagamento é contado
+   * uma única vez e a soma reproduz o executado do recorte.
+   */
+  private calcularProdutosMdic(lancs: Lancamento[]): void {
+    const fonte = this.fonteMdic;
+    if (!fonte) { this.produtosMdic = []; return; }
+
+    const cent = (v: number) => Math.round(v * 100) / 100;
+    const despesas = lancs.filter(l => l.valor < 0 && l.categoria && l.categoria !== "0.0.0 Recurso");
+
+    const realizado = new Map<string, number>();
+    const contagem = new Map<string, number>();
+    let semVinculo = 0;
+    let semVinculoPags = 0;
+
+    for (const l of despesas) {
+      const valor = Math.abs(l.valor);
+      const produto = l.numPag ? fonte.porNumPag.get(l.numPag.trim()) : undefined;
+      if (!produto) { semVinculo += valor; semVinculoPags++; continue; }
+      realizado.set(produto, (realizado.get(produto) ?? 0) + valor);
+      contagem.set(produto, (contagem.get(produto) ?? 0) + 1);
+    }
+
+    // A ordem é a dos tetos; produtos que a origem traz e os tetos não
+    // cobrem entram depois, para não sumirem da conta.
+    const nomes = [
+      ...Array.from(fonte.tetos.keys()),
+      ...Array.from(realizado.keys()).filter(p => !fonte.tetos.has(p)),
+    ];
+
+    const itens: ProdutoMdic[] = nomes.map(produto => {
+      const teto = cent(fonte.tetos.get(produto) ?? 0);
+      const feito = cent(realizado.get(produto) ?? 0);
+      return {
+        produto,
+        rotulo: this.dataService.rotuloProdutoMdic(produto),
+        teto,
+        realizado: feito,
+        saldo: cent(teto - feito),
+        percentual: teto > 0 ? (feito / teto) * 100 : 0,
+        pagamentos: contagem.get(produto) ?? 0,
+        semVinculo: false,
+      };
+    });
+
+    if (semVinculo > 0 || semVinculoPags > 0) {
+      itens.push({
+        produto: '__sem_vinculo__',
+        rotulo: 'Sem produto vinculado',
+        teto: 0,
+        realizado: cent(semVinculo),
+        saldo: 0,
+        percentual: 0,
+        pagamentos: semVinculoPags,
+        semVinculo: true,
+      });
+    }
+
+    this.produtosMdic = itens;
+
+    const totalRealizado = cent(itens.reduce((acc, i) => acc + i.realizado, 0));
+    const totalTeto = cent(itens.reduce((acc, i) => acc + i.teto, 0));
+    const totalPags = itens.reduce((acc, i) => acc + i.pagamentos, 0);
+    this.mdicTotais = {
+      teto: totalTeto,
+      realizado: totalRealizado,
+      saldo: cent(totalTeto - totalRealizado),
+      percentual: totalTeto > 0 ? (totalRealizado / totalTeto) * 100 : 0,
+      pagamentos: totalPags,
+    };
+
+    // Conferência explícita: o bloco não pode fechar por construção, tem de
+    // fechar contra o número que a tela já mostra em Total Executado.
+    const executadoDoProjeto = cent(despesas.reduce((acc, l) => acc + Math.abs(l.valor), 0));
+    this.mdicConfere = Math.abs(totalRealizado - executadoDoProjeto) < 0.02
+                    && totalPags === despesas.length;
   }
 
   toggleMeta(meta: MetaGrupo): void { meta.expandido = !meta.expandido; }

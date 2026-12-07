@@ -392,3 +392,36 @@ export interface TransferenciaRendimento {
   valor: number;                  // negativo no cedente, positivo no destinatário
   documento: string;
 }
+
+/**
+ * Execução de um produto da Parceria MDIC.
+ *
+ * O projeto continua sendo um só — os produtos são um detalhamento dentro
+ * dele, não três projetos. O teto é o orçamento integral do produto e não
+ * responde ao filtro de período; o realizado responde.
+ */
+export interface ProdutoMdic {
+  /** Nome como a planilha registra ("Disseminação"). */
+  produto: string;
+  /** Nome de exibição ("Disseminação do Conhecimento"). */
+  rotulo: string;
+  teto: number;
+  realizado: number;
+  /** teto − realizado; negativo quando a execução passa do teto. */
+  saldo: number;
+  percentual: number;
+  pagamentos: number;
+  /** Pagamento da Base sem correspondência na origem. */
+  semVinculo: boolean;
+}
+
+/** Mapa de classificação e tetos da Parceria MDIC, lido da planilha de origem. */
+export interface FonteProdutosMdic {
+  /** Nº pag → produto, da aba "Lançamentos" (B → I). */
+  porNumPag: Map<string, string>;
+  /** Produto → teto orçamentário, de "Produtos e Entregas" E2/E7/E14. */
+  tetos: Map<string, number>;
+  /** Soma dos tetos lidos — confere contra o TED do projeto. */
+  totalTetos: number;
+  avisos: string[];
+}

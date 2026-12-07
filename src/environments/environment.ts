@@ -24,6 +24,16 @@ const MEMORIAS_ENAP_URL = `${ORCAMENTO_PUB}?gid=191109002&single=true&output=csv
 const RATEIO_REALIZADO_URL = `${ORCAMENTO_PUB}?gid=191109003&single=true&output=csv`;
 const CONTROLE_INTEGRACOES_URL = `${ORCAMENTO_PUB}?gid=190010006&single=true&output=csv`;
 
+/**
+ * Parceria MDIC — planilha de origem do projeto.
+ *
+ * "Lançamentos" traz Nº pag (B) e Produto (I); é por Nº pag que a execução da
+ * Base é classificada por produto. Os tetos saem de "Produtos e Entregas",
+ * células E2, E7 e E14.
+ */
+const MDIC_PUB =
+  "https://docs.google.com/spreadsheets/d/e/2PACX-1vRUW4fnWwTo5gnYpQwP-pN1NQowWxgOQVEiAZkW0TxkRGmuXE7XPNDZ6Lk7hD94zcOLDVXowCtleOPN/pub";
+
 const MOVIMENTACOES_URLS = [
   `${ORCAMENTO_PUB}?gid=185205069&single=true&output=csv`,  // Movimentações de Rendimentos (oficial)
   `${ORCAMENTO_PUB}?gid=96584928&single=true&output=csv`,   // Dashboard • Movimentações Rendimentos
@@ -34,6 +44,9 @@ export const environment = {
   googleSheetsBaseUrl: "https://docs.google.com/spreadsheets/d/e/2PACX-1vTcM2aU8ucv35H649ATmgyUMR6S7pvkVaxPQSwN0p-Hs9DsvAIG5Mm-4PutXobweeZ0vp21mklhYqBM/pub?output=csv",
   movimentacoesRendimentosUrls: MOVIMENTACOES_URLS,
   memoriasEnapUrl: MEMORIAS_ENAP_URL,
+  mdicLancamentosUrl: `${MDIC_PUB}?gid=797201344&single=true&output=csv`,
+  /** Aba "Produtos e Entregas" — preencher quando for publicada na web. */
+  mdicProdutosUrl: "",
   rateioRealizadoUrl: RATEIO_REALIZADO_URL,
   controleIntegracoesUrl: CONTROLE_INTEGRACOES_URL,
   features: {

@@ -324,6 +324,120 @@
 
     }
 
+    <!-- PARCERIA MDIC — Execução por Produto -->
+    <!-- Um nível só: os três produtos sob execução do Impact Hub. A Parceria
+         MDIC segue sendo um projeto único; o produto é detalhe dentro dele. -->
+    @if (projetoSelecionado === "Parceria MDIC" && produtosMdic.length) {
+      <section class="vp-accordion expanded">
+        <div class="vp-acc-head vp-acc-head-static">
+          <div class="vp-acc-title">
+            <mat-icon>inventory_2</mat-icon>
+            <span>Execução por Produto</span>
+            @if (mdicTotais.teto > 0) {
+              <span class="vp-acc-pill">{{ mdicTotais.percentual | number:'1.1-1' }}% executado</span>
+            }
+          </div>
+        </div>
+
+        <div class="vp-acc-body">
+          @if (avisosMdic.length) {
+          <div class="vp-mdic-aviso" role="alert">
+            <mat-icon>report_problem</mat-icon>
+            <ul>
+              @for (a of avisosMdic; track a) { <li>{{ a }}</li> }
+            </ul>
+          </div>
+          }
+
+          <div class="vp-metas-resumo">
+            <div class="vp-resumo-bloco">
+              <span class="vp-resumo-label">Teto Orçamentário</span>
+              <span class="vp-resumo-valor">
+                @if (mdicTotais.teto > 0) {
+                  {{ mdicTotais.teto | currency:'BRL':'symbol':'1.2-2' }}
+                } @else { — }
+              </span>
+            </div>
+            <div class="vp-resumo-bloco">
+              <span class="vp-resumo-label">Realizado</span>
+              <span class="vp-resumo-valor text-green">{{ mdicTotais.realizado | currency:'BRL':'symbol':'1.2-2' }}</span>
+            </div>
+            <div class="vp-resumo-bloco">
+              <span class="vp-resumo-label">Saldo Orçamentário</span>
+              <span class="vp-resumo-valor" [class.text-red]="mdicTotais.saldo < 0">
+                @if (mdicTotais.teto > 0) {
+                  {{ mdicTotais.saldo | currency:'BRL':'symbol':'1.2-2' }}
+                } @else { — }
+              </span>
+            </div>
+            <div class="vp-resumo-bloco">
+              <span class="vp-resumo-label">% Execução</span>
+              <span class="vp-resumo-valor">
+                @if (mdicTotais.teto > 0) {
+                  {{ mdicTotais.percentual | number:'1.1-1' }}%
+                } @else { — }
+              </span>
+            </div>
+          </div>
+
+          <div class="vp-produtos-mdic">
+            @for (pr of produtosMdic; track pr.produto) {
+              <div class="vp-produto-mdic" [class.sem-vinculo]="pr.semVinculo">
+                <div class="vp-produto-mdic-head">
+                  <span class="vp-produto-mdic-nome">{{ pr.rotulo }}</span>
+                  @if (pr.semVinculo) {
+                    <span class="vp-produto-mdic-tag"
+                      matTooltip="Pagamentos da Base sem correspondência por Nº pag na aba Lançamentos da origem. Continuam somando no total do projeto.">
+                      sem produto vinculado
+                    </span>
+                  }
+                  <span class="vp-produto-mdic-pags">{{ pr.pagamentos }} pagamento(s)</span>
+                </div>
+                <div class="vp-produto-mdic-body">
+                  <div class="vp-progress-bar vp-produto-progress">
+                    <div class="vp-progress-fill"
+                      [class.over-budget]="pr.percentual > 100"
+                      [style.width.%]="pr.percentual > 100 ? 100 : pr.percentual"></div>
+                  </div>
+                  <div class="vp-produto-mdic-num">
+                    @if (pr.teto > 0) {
+                      <span class="vp-produto-percent">{{ pr.percentual | number:'1.1-1' }}%</span>
+                    }
+                    <span class="vp-produto-valores">
+                      <span class="text-green">{{ pr.realizado | currency:'BRL':'symbol':'1.2-2' }}</span>
+                      @if (pr.teto > 0) {
+                        <span class="muted">de {{ pr.teto | currency:'BRL':'symbol':'1.2-2' }}</span>
+                        <span class="vp-produto-saldo" [class.text-red]="pr.saldo < 0">
+                          saldo {{ pr.saldo | currency:'BRL':'symbol':'1.2-2' }}
+                        </span>
+                      }
+                    </span>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- A conferência fica na tela: a soma dos produtos mais os sem
+               vínculo tem de reproduzir o executado do projeto no mesmo
+               recorte, com cada pagamento contado uma vez. -->
+          <div class="vp-mdic-verif" [class.falha]="!mdicConfere">
+            <mat-icon>{{ mdicConfere ? 'verified' : 'error_outline' }}</mat-icon>
+            <span>
+              @if (mdicConfere) {
+                Soma dos produtos e dos sem vínculo = total executado do projeto no período
+                ({{ mdicTotais.realizado | currency:'BRL':'symbol':'1.2-2' }}),
+                {{ mdicTotais.pagamentos }} pagamento(s), cada um contado uma vez.
+              } @else {
+                Divergência: os produtos somam {{ mdicTotais.realizado | currency:'BRL':'symbol':'1.2-2' }}
+                e o projeto executou {{ snapshot.saidas | currency:'BRL':'symbol':'1.2-2' }} no período.
+              }
+            </span>
+          </div>
+        </div>
+      </section>
+    }
+
     <!-- ── RENDIMENTOS PROPORCIONAIS ── -->
     @if (rendimentosAtribuidos.length > 0) {
       <mat-card class="vp-rend-card" appearance="outlined">

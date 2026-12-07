@@ -946,3 +946,115 @@
   .vp-lanc-acoes { margin-left: 0; margin-top: 10px; }
   .vp-paginacao { justify-content: center; }
 }
+
+
+/* ── Parceria MDIC: execução por produto ─────────────────────────────────────
+   Mesma linguagem do bloco do Alimenta, em um nível só: três produtos, sem
+   agrupamento por meta. */
+.vp-produtos-mdic {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vp-produto-mdic {
+  padding: 13px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: var(--card-bg);
+}
+
+/* Os sem vínculo não são um produto: são o resto que ainda não foi
+   classificado. Ficam no mesmo lugar, com peso visual menor. */
+.vp-produto-mdic.sem-vinculo {
+  border-style: dashed;
+  .vp-produto-mdic-nome { color: var(--text-muted); }
+}
+
+.vp-produto-mdic-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 9px;
+  flex-wrap: wrap;
+}
+
+.vp-produto-mdic-nome {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--text-primary);
+}
+
+.vp-produto-mdic-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 20px;
+  color: #f59e0b;
+  background: rgba(245, 158, 11, 0.12);
+  cursor: help;
+}
+
+.vp-produto-mdic-pags {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.vp-produto-mdic-body {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.vp-produto-mdic-num {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.vp-produto-saldo {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+/* Aviso de leitura: o bloco diz o que não conseguiu ler em vez de exibir
+   teto zerado com cara de teto real. */
+.vp-mdic-aviso {
+  display: flex;
+  gap: 9px;
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.08);
+  border-left: 3px solid #f59e0b;
+
+  mat-icon { font-size: 16px; width: 16px; height: 16px; color: #f59e0b; flex-shrink: 0; }
+  ul { margin: 0; padding-left: 16px; font-size: 12px; line-height: 1.5; color: var(--text-secondary); }
+}
+
+.vp-mdic-verif {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.06);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+
+  mat-icon { font-size: 15px; width: 15px; height: 15px; color: #10b981; flex-shrink: 0; margin-top: 1px; }
+
+  &.falha {
+    background: rgba(239, 68, 68, 0.07);
+    mat-icon { color: #ef4444; }
+  }
+}

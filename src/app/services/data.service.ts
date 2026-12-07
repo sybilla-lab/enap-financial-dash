@@ -27,6 +27,7 @@ import {
   LinhaRealizada,
   SerieRealizada,
   SerieOficialProjeto,
+  FonteProdutosMdic,
 } from "../models/lancamento.model";
 import { environment } from "../../environments/environment";
 import {
@@ -1454,6 +1455,7 @@ export class DataService {
   private movimentacoes$?: Observable<MovimentacaoRendimento[]>;
   private oficio$?: Observable<OficioRendimentos | null>;
   private fotografias$?: Observable<FotografiaDocumental[]>;
+  private produtosMdic$?: Observable<FonteProdutosMdic>;
   private serieRealizada$?: Observable<SerieRealizada>;
 
   /** Abreviações de mês como a memória as escreve. */
@@ -1837,16 +1839,27 @@ export class DataService {
           }
           const abertura = cent(docProj?.acumuladoAbertura ?? 0);
           let acumulado = abertura;
-          const meses = realizada.competencias.map(c => {
-            const linha = realizada.porCompetencia.get(c)!.get(projeto);
-            const rendimento = cent(linha?.rendimentoAtribuido ?? 0);
-            acumulado = cent(acumulado + rendimento);
-            return {
-              mesAno: c, rendimento, acumulado,
-              participacao: linha?.participacao ?? 0,
-              caixaAbertura: cent(linha?.caixaAbertura ?? 0),
-            };
-          });
+          /**
+           * Mês sem atribuição não vira linha.
+           *
+           * A aba registra todas as competências para todos os projetos, com
+           * zero onde não houve rateio — a Parceria MDIC, por exemplo, só
+           * passa a render em 07/2026. Essas linhas chegavam à tabela como
+           * "0,0% · R$ 0 · +R$ 0", seis vezes seguidas, sem dizer nada. O
+           * acumulado continua correndo por elas; só não ganham linha.
+           */
+          const meses = realizada.competencias
+            .map(c => {
+              const linha = realizada.porCompetencia.get(c)!.get(projeto);
+              const rendimento = cent(linha?.rendimentoAtribuido ?? 0);
+              acumulado = cent(acumulado + rendimento);
+              return {
+                mesAno: c, rendimento, acumulado,
+                participacao: linha?.participacao ?? 0,
+                caixaAbertura: cent(linha?.caixaAbertura ?? 0),
+              };
+            })
+            .filter(m => m.rendimento !== 0);
           const destinado = oficio?.projetos.find(p => p.projeto === projeto)?.destinado ?? 0;
           const ultima = realizada.competencias.length
             ? realizada.porCompetencia.get(realizada.competencias[realizada.competencias.length - 1])!.get(projeto)
@@ -1881,6 +1894,137 @@ export class DataService {
       }),
       shareReplay(1)
     );
+  }
+
+  /** Rotulo de exibicao quando a planilha abrevia o nome do produto. */
+  private static readonly ROTULO_PRODUTO_MDIC: Record<string, string> = {
+    'disseminação': 'Disseminação do Conhecimento',
+  };
+
+  /** Ordem e celulas dos tetos em "Produtos e Entregas": E2, E7 e E14. */
+  private static readonly CELULAS_TETO_MDIC: { produto: string; linha: number }[] = [
+    { produto: 'Inovativa', linha: 2 },
+    { produto: 'Cidades que Impactam', linha: 7 },
+    { produto: 'Disseminação', linha: 14 },
+  ];
+
+  rotuloProdutoMdic(produto: string): string {
+    return DataService.ROTULO_PRODUTO_MDIC[produto.toLowerCase().trim()] ?? produto;
+  }
+
+  /**
+   * Classificação por produto da Parceria MDIC, da planilha de origem.
+   *
+   * O projeto continua sendo um só na Base — o produto é um detalhamento
+   * dentro dele, não três projetos. A ligação é pelo Nº pag, que a Base e a
+   * origem têm em comum; cruzar por data, fornecedor e valor casaria
+   * pagamentos distintos do mesmo fornecedor no mesmo dia.
+   *
+   * O teto é o orçamento integral do produto e não responde ao filtro de
+   * período. Quem responde é o realizado, calculado na tela sobre os
+   * lançamentos já filtrados.
+   */
+  getProdutosMdic(): Observable<FonteProdutosMdic> {
+    if (this.produtosMdic$) return this.produtosMdic$;
+    const vazio: FonteProdutosMdic = {
+      porNumPag: new Map(), tetos: new Map(), totalTetos: 0, avisos: [],
+    };
+    if (!this.ehNavegador) return (this.produtosMdic$ = of(vazio));
+
+    const lancamentos$ = this.http.get(environment.mdicLancamentosUrl, { responseType: 'text' }).pipe(
+      map(csv => this.parseLancamentosMdic(csv)),
+      catchError(() => of({
+        porNumPag: new Map<string, string>(),
+        avisos: ['Parceria MDIC: a aba "Lançamentos" da planilha de origem não pôde ser lida — ' +
+                 'a execução não está classificada por produto'],
+      }))
+    );
+
+    const tetos$ = !environment.mdicProdutosUrl
+      ? of({
+          tetos: new Map<string, number>(),
+          avisos: ['Parceria MDIC: a aba "Produtos e Entregas" ainda não está publicada — ' +
+                   'os tetos orçamentários por produto não puderam ser lidos'],
+        })
+      : this.http.get(environment.mdicProdutosUrl, { responseType: 'text' }).pipe(
+          map(csv => this.parseTetosMdic(csv)),
+          catchError(() => of({
+            tetos: new Map<string, number>(),
+            avisos: ['Parceria MDIC: a aba "Produtos e Entregas" não pôde ser lida — ' +
+                     'os tetos orçamentários por produto não puderam ser lidos'],
+          }))
+        );
+
+    this.produtosMdic$ = combineLatest([lancamentos$, tetos$]).pipe(
+      map(([l, t]) => ({
+        porNumPag: l.porNumPag,
+        tetos: t.tetos,
+        totalTetos: cent(Array.from(t.tetos.values()).reduce((s, v) => s + v, 0)),
+        avisos: [...l.avisos, ...t.avisos],
+      })),
+      shareReplay(1)
+    );
+    return this.produtosMdic$;
+  }
+
+  /** Aba "Lançamentos": Nº pag na coluna B, Produto na coluna I. */
+  private parseLancamentosMdic(csv: string): { porNumPag: Map<string, string>; avisos: string[] } {
+    const rows = Papa.parse(csv, { header: false, skipEmptyLines: false }).data as string[][];
+    const cel = (r: string[] | undefined, i: number) => (r?.[i] ?? '').trim();
+    const avisos: string[] = [];
+
+    // O cabeçalho não está na primeira linha; é achado pelo texto, para que uma
+    // linha a mais no topo da planilha não desloque a leitura inteira.
+    const ehNumPag = (c: string) => /^n[ºo°]?\s*pag/i.test(c);
+    const iCab = rows.findIndex(r => r.some(c => ehNumPag((c ?? '').trim()))
+                                  && r.some(c => /^produto$/i.test((c ?? '').trim())));
+    if (iCab < 0) {
+      return {
+        porNumPag: new Map(),
+        avisos: ['Parceria MDIC: a aba "Lançamentos" não traz as colunas "Nº pag" e "Produto" — ' +
+                 'a execução não pôde ser classificada por produto'],
+      };
+    }
+    const cab = rows[iCab].map(c => (c ?? '').trim());
+    const colNum = cab.findIndex(ehNumPag);
+    const colProd = cab.findIndex(c => /^produto$/i.test(c));
+
+    const porNumPag = new Map<string, string>();
+    let semProduto = 0;
+    for (let i = iCab + 1; i < rows.length; i++) {
+      const num = cel(rows[i], colNum);
+      if (!num) continue;
+      const produto = cel(rows[i], colProd);
+      if (!produto) { semProduto++; continue; }
+      porNumPag.set(num, produto);
+    }
+    if (!porNumPag.size) {
+      avisos.push('Parceria MDIC: a aba "Lançamentos" não trouxe nenhum pagamento classificado');
+    } else if (semProduto) {
+      avisos.push(`Parceria MDIC: ${semProduto} lançamento(s) da origem sem produto preenchido — ` +
+                  `os pagamentos correspondentes aparecem como "Sem produto vinculado"`);
+    }
+    return { porNumPag, avisos };
+  }
+
+  /** Aba "Produtos e Entregas": tetos em E2, E7 e E14. */
+  private parseTetosMdic(csv: string): { tetos: Map<string, number>; avisos: string[] } {
+    const rows = Papa.parse(csv, { header: false, skipEmptyLines: false }).data as string[][];
+    const tetos = new Map<string, number>();
+    const avisos: string[] = [];
+    const COL_E = 4;
+
+    DataService.CELULAS_TETO_MDIC.forEach(({ produto, linha }) => {
+      const bruto = (rows[linha - 1]?.[COL_E] ?? '').trim();
+      const valor = this.parseValor(bruto);
+      if (!bruto || !valor) {
+        avisos.push(`Parceria MDIC: teto de ${this.rotuloProdutoMdic(produto)} ilegível em ` +
+                    `"Produtos e Entregas"!E${linha}`);
+        return;
+      }
+      tetos.set(produto, cent(valor));
+    });
+    return { tetos, avisos };
   }
 
   getMovimentacoesRendimentos(): Observable<MovimentacaoRendimento[]> {
