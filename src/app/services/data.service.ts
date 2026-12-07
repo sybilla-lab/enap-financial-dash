@@ -1908,6 +1908,51 @@ export class DataService {
     { produto: 'Disseminação', linha: 14 },
   ];
 
+  /**
+   * Tetos por ação do TED 61720301, informados pela Fernanda em 04/12/2026.
+   *
+   * A aba "Produtos e Entregas" é a fonte designada, mas não está publicada; a
+   * aba "TED", que traz o Plano de Trabalho, exporta vazia porque o conteúdo
+   * dela são imagens das páginas do documento, não células. Derivar da aba
+   * "Cidades que Impactam" seria pior do que parece: ela tem DOIS totais
+   * — "Total geral" R$ 358.580,17 na linha 14 e "TOTAL GERAL" R$ 328.419,47 na
+   * linha 119 — e a escolha entre eles dependeria de caixa alta.
+   *
+   * Por isso estes valores não ficam soltos: são conferidos a cada carga
+   * contra duas fontes publicadas — o total do TED no DFC e a soma das cinco
+   * entregas da aba "Ação 3". Divergiu, a tela avisa. Publicada a
+   * "Produtos e Entregas", `mdicProdutosUrl` passa a ter precedência e estes
+   * valores deixam de ser usados.
+   */
+  private static readonly TETOS_INFORMADOS_MDIC: { produto: string; teto: number }[] = [
+    { produto: 'Inovativa', teto: 837808.22 },
+    { produto: 'Cidades que Impactam', teto: 328419.47 },
+    { produto: 'Disseminação', teto: 163730.40 },
+  ];
+
+  /** Total do TED na aba DFC — linha "TOTAL", última coluna. */
+  private totalTedDoDfc(csv: string): number | null {
+    const rows = Papa.parse(csv, { header: false, skipEmptyLines: false }).data as string[][];
+    for (const r of rows) {
+      const rotulo = (r ?? []).find(c => (c ?? '').trim())?.trim() ?? '';
+      if (!/^(total|entradas)$/i.test(rotulo)) continue;
+      const valores = (r ?? []).map(c => this.parseValor((c ?? '').trim())).filter(v => v > 0);
+      if (valores.length) return cent(Math.max(...valores));
+    }
+    return null;
+  }
+
+  /** Soma das entregas da aba "Ação 3" — o teto da Disseminação. */
+  private somaAcao3(csv: string): number | null {
+    const rows = Papa.parse(csv, { header: false, skipEmptyLines: false }).data as string[][];
+    let soma = 0;
+    rows.forEach(r => {
+      const valores = (r ?? []).map(c => this.parseValor((c ?? '').trim())).filter(v => v > 0);
+      if (valores.length) soma += valores[valores.length - 1];
+    });
+    return soma > 0 ? cent(soma) : null;
+  }
+
   rotuloProdutoMdic(produto: string): string {
     return DataService.ROTULO_PRODUTO_MDIC[produto.toLowerCase().trim()] ?? produto;
   }
@@ -1940,20 +1985,16 @@ export class DataService {
       }))
     );
 
-    const tetos$ = !environment.mdicProdutosUrl
-      ? of({
-          tetos: new Map<string, number>(),
-          avisos: ['Parceria MDIC: a aba "Produtos e Entregas" ainda não está publicada — ' +
-                   'os tetos orçamentários por produto não puderam ser lidos'],
-        })
-      : this.http.get(environment.mdicProdutosUrl, { responseType: 'text' }).pipe(
+    const tetos$ = environment.mdicProdutosUrl
+      ? this.http.get(environment.mdicProdutosUrl, { responseType: 'text' }).pipe(
           map(csv => this.parseTetosMdic(csv)),
           catchError(() => of({
             tetos: new Map<string, number>(),
             avisos: ['Parceria MDIC: a aba "Produtos e Entregas" não pôde ser lida — ' +
                      'os tetos orçamentários por produto não puderam ser lidos'],
           }))
-        );
+        )
+      : this.tetosInformadosConferidos();
 
     this.produtosMdic$ = combineLatest([lancamentos$, tetos$]).pipe(
       map(([l, t]) => ({
@@ -2005,6 +2046,50 @@ export class DataService {
                   `os pagamentos correspondentes aparecem como "Sem produto vinculado"`);
     }
     return { porNumPag, avisos };
+  }
+
+  /**
+   * Tetos informados, conferidos contra as abas publicadas.
+   *
+   * Duas conferências independentes: a soma dos três contra o total do TED no
+   * DFC, e o teto da Disseminação contra a soma das cinco entregas da aba
+   * "Ação 3". Qualquer uma falhando, o número continua exibido — mas
+   * acompanhado do aviso que diz exatamente qual fonte discordou e em quanto.
+   */
+  private tetosInformadosConferidos(): Observable<{ tetos: Map<string, number>; avisos: string[] }> {
+    const texto = (url: string) =>
+      this.http.get(url, { responseType: 'text' }).pipe(catchError(() => of('')));
+
+    return combineLatest([texto(environment.mdicDfcUrl), texto(environment.mdicAcao3Url)]).pipe(
+      map(([dfc, acao3]) => {
+        const tetos = new Map<string, number>();
+        DataService.TETOS_INFORMADOS_MDIC.forEach(t => tetos.set(t.produto, cent(t.teto)));
+        const soma = cent(Array.from(tetos.values()).reduce((s, v) => s + v, 0));
+        const avisos: string[] = [];
+
+        const totalTed = dfc ? this.totalTedDoDfc(dfc) : null;
+        if (totalTed === null) {
+          avisos.push('Parceria MDIC: o total do TED não pôde ser lido no DFC — a soma dos tetos ' +
+                      'ficou sem conferência');
+        } else if (Math.abs(totalTed - soma) > 0.02) {
+          avisos.push(`Parceria MDIC: os tetos somam ${this.brlLocal(soma)} e o DFC registra ` +
+                      `${this.brlLocal(totalTed)} de TED — diferença de ` +
+                      `${this.brlLocal(cent(soma - totalTed))}`);
+        }
+
+        const disseminacao = acao3 ? this.somaAcao3(acao3) : null;
+        const informado = tetos.get('Disseminação') ?? 0;
+        if (disseminacao === null) {
+          avisos.push('Parceria MDIC: a aba "Ação 3" não pôde ser lida — o teto da Disseminação ' +
+                      'ficou sem conferência');
+        } else if (Math.abs(disseminacao - informado) > 0.02) {
+          avisos.push(`Parceria MDIC: a aba "Ação 3" soma ${this.brlLocal(disseminacao)} e o teto ` +
+                      `informado da Disseminação é ${this.brlLocal(informado)}`);
+        }
+
+        return { tetos, avisos };
+      })
+    );
   }
 
   /** Aba "Produtos e Entregas": tetos em E2, E7 e E14. */

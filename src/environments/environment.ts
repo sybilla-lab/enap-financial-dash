@@ -47,6 +47,10 @@ export const environment = {
   mdicLancamentosUrl: `${MDIC_PUB}?gid=797201344&single=true&output=csv`,
   /** Aba "Produtos e Entregas" — preencher quando for publicada na web. */
   mdicProdutosUrl: "",
+  /** DFC: total do TED, para conferir a soma dos tetos. */
+  mdicDfcUrl: `${MDIC_PUB}?gid=0&single=true&output=csv`,
+  /** Ação 3: as cinco entregas somam o teto da Disseminação. */
+  mdicAcao3Url: `${MDIC_PUB}?gid=48736218&single=true&output=csv`,
   rateioRealizadoUrl: RATEIO_REALIZADO_URL,
   controleIntegracoesUrl: CONTROLE_INTEGRACOES_URL,
   features: {

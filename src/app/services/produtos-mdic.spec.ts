@@ -12,10 +12,10 @@ import { environment } from '../../environments/environment';
  * origem têm em comum — cruzar por data, fornecedor e valor casaria
  * pagamentos distintos do mesmo fornecedor no mesmo dia.
  *
- * O que se trava aqui: as colunas são achadas pelo texto do cabeçalho, o teto
- * sai das células que o documento nomeia, "Disseminação" é exibida como
- * "Disseminação do Conhecimento", e falta de dado vira aviso em vez de teto
- * zerado com cara de teto real.
+ * Os tetos saem de "Produtos e Entregas" quando ela está publicada. Enquanto
+ * não está, valem os informados — e o que se trava aqui é que eles não ficam
+ * soltos: são conferidos contra o total do TED no DFC e contra a soma das
+ * cinco entregas da aba "Ação 3". Divergindo, a tela avisa.
  */
 
 /** Recorte real da aba "Lançamentos": Nº pag em B, Produto em I. */
@@ -28,34 +28,49 @@ const CSV_LANCAMENTOS = [
   ',10700001,44,02/10/2026,FORNECEDOR SEM PRODUTO LTDA,"1.000,00",1.2.2 Serviços de Especialistas,✅,,,10/ 26,,',
 ].join('\n');
 
-/** Recorte real de "Produtos e Entregas": tetos em E2, E7 e E14. */
+/** Recorte de "Produtos e Entregas": tetos em E2, E7 e E14. */
 const CSV_PRODUTOS = [
   'Produto,,,,"837.808,22"',
-  ',,,,',
-  ',,,,',
-  ',,,,',
-  ',,,,',
-  ',,,,',
+  ',,,,', ',,,,', ',,,,', ',,,,', ',,,,',
   'Produto,,,,"328.419,47"',
-  ',,,,',
-  ',,,,',
-  ',,,,',
-  ',,,,',
-  ',,,,',
-  ',,,,',
+  ',,,,', ',,,,', ',,,,', ',,,,', ',,,,', ',,,,',
   'Produto,,,,"163.730,40"',
+].join('\n');
+
+/** DFC real: o total do TED fecha a conferência da soma dos tetos. */
+const CSV_DFC = [
+  ',,,,',
+  ',DFC - Parceria MDIC,,,',
+  ',ENTRADAS,"1.329.958,09",,"1.329.958,09"',
+  ',TOTAL,,,"1.329.958,09"',
+].join('\n');
+
+/** Aba "Ação 3" real: as cinco entregas somam o teto da Disseminação. */
+const CSV_ACAO3 = [
+  ',,',
+  ',Planejamento Pedagógico e Alinhamento Técnico,"17.453,13"',
+  ',Desenvolvimento de Conteúdo e Materiais Didáticos,"48.337,50"',
+  ',Produção Audiovisual e Adequação Técnica,"76.888,77"',
+  ',Validação Institucional e Migração para a EV.G,"3.672,00"',
+  ',Consolidação e Relatório Final,"17.379,00"',
 ].join('\n');
 
 describe('Execução por produto • Parceria MDIC', () => {
   let service: DataService;
   let http: HttpTestingController;
 
-  const carregar = (lancs = CSV_LANCAMENTOS, prods: string | null = CSV_PRODUTOS): FonteProdutosMdic => {
+  const carregar = (
+    lancs: string = CSV_LANCAMENTOS,
+    conf: { dfc?: string; acao3?: string } = {},
+  ): FonteProdutosMdic => {
     let fonte!: FonteProdutosMdic;
     service.getProdutosMdic().subscribe(f => (fonte = f));
     http.expectOne(environment.mdicLancamentosUrl).flush(lancs);
-    if (environment.mdicProdutosUrl && prods !== null) {
-      http.expectOne(environment.mdicProdutosUrl).flush(prods);
+    if (environment.mdicProdutosUrl) {
+      http.expectOne(environment.mdicProdutosUrl).flush(CSV_PRODUTOS);
+    } else {
+      http.expectOne(environment.mdicDfcUrl).flush(conf.dfc ?? CSV_DFC);
+      http.expectOne(environment.mdicAcao3Url).flush(conf.acao3 ?? CSV_ACAO3);
     }
     return fonte;
   };
@@ -64,8 +79,10 @@ describe('Execução por produto • Parceria MDIC', () => {
     TestBed.configureTestingModule({ imports: [HttpClientTestingModule], providers: [DataService] });
     service = TestBed.inject(DataService);
     http = TestBed.inject(HttpTestingController);
-    http.match(r => r.url !== environment.mdicLancamentosUrl
-                 && r.url !== environment.mdicProdutosUrl).forEach(r => r.flush(''));
+    const daFonte = (url: string) =>
+      url === environment.mdicLancamentosUrl || url === environment.mdicProdutosUrl
+      || url === environment.mdicDfcUrl || url === environment.mdicAcao3Url;
+    http.match(r => !daFonte(r.url)).forEach(r => r.flush(''));
   });
 
   it('classifica cada pagamento pelo Nº pag', () => {
@@ -83,10 +100,7 @@ describe('Execução por produto • Parceria MDIC', () => {
 
   it('acha as colunas pelo cabeçalho, não pela posição', () => {
     // Uma coluna nova antes do Nº pag não pode trocar a classificação.
-    const deslocado = CSV_LANCAMENTOS
-      .split('\n')
-      .map(l => (l.startsWith(',') ? ',' + l : l))
-      .join('\n');
+    const deslocado = CSV_LANCAMENTOS.split('\n').map(l => ',' + l).join('\n');
     const f = carregar(deslocado);
     expect(f.porNumPag.get('10460250')).toBe('Inovativa');
     expect(f.porNumPag.get('10611880')).toBe('Disseminação');
@@ -98,26 +112,40 @@ describe('Execução por produto • Parceria MDIC', () => {
     expect(service.rotuloProdutoMdic('Cidades que Impactam')).toBe('Cidades que Impactam');
   });
 
-  it('avisa, em vez de zerar, quando "Produtos e Entregas" não está publicada', () => {
-    if (environment.mdicProdutosUrl) {
-      pending('a aba já está configurada; este caso cobre a ausência da fonte');
-      return;
-    }
-    const f = carregar();
-    expect(f.tetos.size).toBe(0);
-    expect(f.totalTetos).toBe(0);
-    expect(f.avisos.some(a => a.includes('Produtos e Entregas'))).toBeTrue();
-  });
-
-  it('lê os três tetos de E2, E7 e E14 e fecha em R$ 1.329.958,09', () => {
-    if (!environment.mdicProdutosUrl) {
-      pending('aba "Produtos e Entregas" ainda não publicada');
-      return;
-    }
+  it('traz os três tetos e fecha em R$ 1.329.958,09', () => {
     const f = carregar();
     expect(f.tetos.get('Inovativa')).toBe(837808.22);
     expect(f.tetos.get('Cidades que Impactam')).toBe(328419.47);
     expect(f.tetos.get('Disseminação')).toBe(163730.40);
     expect(f.totalTetos).toBe(1329958.09);
+  });
+
+  it('confere os tetos informados contra o TED e a Ação 3, sem avisar quando batem', () => {
+    if (environment.mdicProdutosUrl) {
+      pending('a aba "Produtos e Entregas" está configurada; a conferência cobre a ausência dela');
+      return;
+    }
+    const f = carregar();
+    expect(f.avisos.filter(a => a.includes('TED') || a.includes('Ação 3'))).toEqual([]);
+  });
+
+  it('avisa quando a soma dos tetos discorda do TED no DFC', () => {
+    if (environment.mdicProdutosUrl) { pending('aba configurada'); return; }
+    const f = carregar(CSV_LANCAMENTOS, { dfc: CSV_DFC.split('1.329.958,09').join('1.400.000,00') });
+    expect(f.avisos.some(a => a.includes('de TED'))).toBeTrue();
+    // O número continua exibido: o aviso acompanha, não substitui.
+    expect(f.tetos.get('Inovativa')).toBe(837808.22);
+  });
+
+  it('avisa quando a aba "Ação 3" discorda do teto da Disseminação', () => {
+    if (environment.mdicProdutosUrl) { pending('aba configurada'); return; }
+    const f = carregar(CSV_LANCAMENTOS, { acao3: CSV_ACAO3.replace('"17.379,00"', '"20.000,00"') });
+    expect(f.avisos.some(a => a.includes('Ação 3'))).toBeTrue();
+  });
+
+  it('não deixa a fonte sem conferência em silêncio', () => {
+    if (environment.mdicProdutosUrl) { pending('aba configurada'); return; }
+    const f = carregar(CSV_LANCAMENTOS, { dfc: '' });
+    expect(f.avisos.some(a => a.includes('sem conferência'))).toBeTrue();
   });
 });
