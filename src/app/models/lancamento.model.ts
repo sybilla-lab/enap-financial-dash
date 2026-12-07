@@ -409,7 +409,17 @@ export interface ProdutoMdic {
   realizado: number;
   /** teto − realizado; negativo quando a execução passa do teto. */
   saldo: number;
+  /** realizado ÷ teto. Só existe quando o teto foi lido. */
   percentual: number;
+  /**
+   * Fatia que este produto representa do executado do projeto no recorte.
+   *
+   * Responde a uma pergunta diferente de `percentual`: ali é quanto do
+   * orçamento do produto já foi gasto; aqui é quanto da execução do projeto
+   * foi para ele. Esta é calculável sem o teto, e por isso os dois nunca
+   * aparecem com o mesmo rótulo.
+   */
+  pctDoExecutado: number;
   pagamentos: number;
   /** Pagamento da Base sem correspondência na origem. */
   semVinculo: boolean;

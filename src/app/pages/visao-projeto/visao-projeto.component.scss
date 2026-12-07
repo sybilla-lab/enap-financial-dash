@@ -1058,3 +1058,13 @@
     mat-icon { color: #ef4444; }
   }
 }
+
+/* Participação no executado: cor própria, para não ser lida como execução de
+   orçamento. Enquanto o teto não é lido, é a única leitura possível da barra. */
+.vp-progress-fill.fill-participacao { background: var(--accent-primary); opacity: .55; }
+
+.vp-produto-participacao {
+  color: var(--text-muted);
+  font-weight: 600;
+  cursor: help;
+}

@@ -394,15 +394,29 @@
                   <span class="vp-produto-mdic-pags">{{ pr.pagamentos }} pagamento(s)</span>
                 </div>
                 <div class="vp-produto-mdic-body">
+                  <!-- Sem teto lido, a barra mostra a fatia do executado e muda
+                       de cor: uma barra verde preenchida leria como "x% do
+                       orçamento gasto", que é justamente o que ainda não se
+                       sabe. -->
                   <div class="vp-progress-bar vp-produto-progress">
                     <div class="vp-progress-fill"
-                      [class.over-budget]="pr.percentual > 100"
-                      [style.width.%]="pr.percentual > 100 ? 100 : pr.percentual"></div>
+                      [class.over-budget]="pr.teto > 0 && pr.percentual > 100"
+                      [class.fill-participacao]="pr.teto === 0"
+                      [style.width.%]="pr.teto > 0
+                        ? (pr.percentual > 100 ? 100 : pr.percentual)
+                        : pr.pctDoExecutado"></div>
                   </div>
                   <div class="vp-produto-mdic-num">
                     @if (pr.teto > 0) {
-                      <span class="vp-produto-percent">{{ pr.percentual | number:'1.1-1' }}%</span>
+                      <span class="vp-produto-percent"
+                        matTooltip="Parte do teto orçamentário do produto já executada.">
+                        {{ pr.percentual | number:'1.1-1' }}% do teto
+                      </span>
                     }
+                    <span class="vp-produto-percent vp-produto-participacao"
+                      matTooltip="Parte do que o projeto executou no período que foi para este produto. Não é execução de orçamento.">
+                      {{ pr.pctDoExecutado | number:'1.1-1' }}% do executado
+                    </span>
                     <span class="vp-produto-valores">
                       <span class="text-green">{{ pr.realizado | currency:'BRL':'symbol':'1.2-2' }}</span>
                       @if (pr.teto > 0) {

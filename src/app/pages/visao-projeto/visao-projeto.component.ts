@@ -1192,6 +1192,7 @@ export class VisaoProjetoComponent implements OnInit, OnDestroy {
         realizado: feito,
         saldo: cent(teto - feito),
         percentual: teto > 0 ? (feito / teto) * 100 : 0,
+        pctDoExecutado: 0,
         pagamentos: contagem.get(produto) ?? 0,
         semVinculo: false,
       };
@@ -1205,10 +1206,19 @@ export class VisaoProjetoComponent implements OnInit, OnDestroy {
         realizado: cent(semVinculo),
         saldo: 0,
         percentual: 0,
+        pctDoExecutado: 0,
         pagamentos: semVinculoPags,
         semVinculo: true,
       });
     }
+
+    // A fatia de cada produto no executado do recorte. Diferente do percentual
+    // contra o teto: esta não depende do orçamento e responde "para onde foi o
+    // que se gastou", que é o que dá para dizer enquanto o teto não é lido.
+    const executado = cent(itens.reduce((acc, i) => acc + i.realizado, 0));
+    itens.forEach(i => {
+      i.pctDoExecutado = executado > 0 ? (i.realizado / executado) * 100 : 0;
+    });
 
     this.produtosMdic = itens;
 
