@@ -349,9 +349,13 @@
           </div>
           }
 
+          <!-- Mesma grade do bloco do Alimenta: três blocos de resumo e, em
+               cada linha, identificador, título, barra, percentual e valores
+               nas mesmas colunas. O saldo total não repete aqui porque já é o
+               card "Saldo Disponível" logo acima. -->
           <div class="vp-metas-resumo">
             <div class="vp-resumo-bloco">
-              <span class="vp-resumo-label">Teto Orçamentário</span>
+              <span class="vp-resumo-label">Orçamento Total</span>
               <span class="vp-resumo-valor">
                 @if (mdicTotais.teto > 0) {
                   {{ mdicTotais.teto | currency:'BRL':'symbol':'1.2-2' }}
@@ -363,14 +367,6 @@
               <span class="vp-resumo-valor text-green">{{ mdicTotais.realizado | currency:'BRL':'symbol':'1.2-2' }}</span>
             </div>
             <div class="vp-resumo-bloco">
-              <span class="vp-resumo-label">Saldo Orçamentário</span>
-              <span class="vp-resumo-valor" [class.text-red]="mdicTotais.saldo < 0">
-                @if (mdicTotais.teto > 0) {
-                  {{ mdicTotais.saldo | currency:'BRL':'symbol':'1.2-2' }}
-                } @else { — }
-              </span>
-            </div>
-            <div class="vp-resumo-bloco">
               <span class="vp-resumo-label">% Execução</span>
               <span class="vp-resumo-valor">
                 @if (mdicTotais.teto > 0) {
@@ -380,52 +376,42 @@
             </div>
           </div>
 
-          <div class="vp-produtos-mdic">
+          <div class="vp-metas-lista">
             @for (pr of produtosMdic; track pr.produto) {
-              <div class="vp-produto-mdic" [class.sem-vinculo]="pr.semVinculo">
-                <div class="vp-produto-mdic-head">
-                  <span class="vp-produto-mdic-nome">{{ pr.rotulo }}</span>
-                  @if (pr.semVinculo) {
-                    <span class="vp-produto-mdic-tag"
-                      matTooltip="Pagamentos da Base sem correspondência por Nº pag na aba Lançamentos da origem. Continuam somando no total do projeto.">
-                      sem produto vinculado
+              <div class="vp-meta-item" [class.vp-meta-sem-vinculo]="pr.semVinculo">
+                <!-- Sem chevron: o detalhamento tem um nível só. A coluna
+                     continua existindo para que título, barra e valores caiam
+                     exatamente onde caem no Alimenta. -->
+                <div class="vp-meta-header vp-meta-header-fixo">
+                  <div class="vp-meta-chevron"></div>
+                  <div class="vp-meta-id">{{ pr.acao }}</div>
+                  <div class="vp-meta-titulo">
+                    <span class="vp-titulo-texto">{{ pr.rotulo }}</span>
+                    <span class="vp-meta-sub">
+                      {{ pr.pagamentos }} pagamento(s) · {{ pr.pctDoExecutado | number:'1.1-1' }}% do executado
                     </span>
-                  }
-                  <span class="vp-produto-mdic-pags">{{ pr.pagamentos }} pagamento(s)</span>
-                </div>
-                <div class="vp-produto-mdic-body">
-                  <!-- Sem teto lido, a barra mostra a fatia do executado e muda
-                       de cor: uma barra verde preenchida leria como "x% do
-                       orçamento gasto", que é justamente o que ainda não se
-                       sabe. -->
-                  <div class="vp-progress-bar vp-produto-progress">
-                    <div class="vp-progress-fill"
-                      [class.over-budget]="pr.teto > 0 && pr.percentual > 100"
-                      [class.fill-participacao]="pr.teto === 0"
-                      [style.width.%]="pr.teto > 0
-                        ? (pr.percentual > 100 ? 100 : pr.percentual)
-                        : pr.pctDoExecutado"></div>
                   </div>
-                  <div class="vp-produto-mdic-num">
+                  <div class="vp-meta-progress">
+                    <div class="vp-progress-bar">
+                      <div class="vp-progress-fill"
+                        [class.over-budget]="pr.teto > 0 && pr.percentual > 100"
+                        [class.fill-participacao]="pr.teto === 0"
+                        [style.width.%]="pr.teto > 0
+                          ? (pr.percentual > 100 ? 100 : pr.percentual)
+                          : pr.pctDoExecutado"></div>
+                    </div>
+                    <span class="vp-meta-progress-label">
+                      @if (pr.teto > 0) { {{ pr.percentual | number:'1.1-1' }}% } @else { — }
+                    </span>
+                  </div>
+                  <div class="vp-meta-valores">
+                    <span class="vp-valor-realizado text-green">{{ pr.realizado | currency:'BRL':'symbol':'1.2-2' }}</span>
                     @if (pr.teto > 0) {
-                      <span class="vp-produto-percent"
-                        matTooltip="Parte do teto orçamentário do produto já executada.">
-                        {{ pr.percentual | number:'1.1-1' }}% do teto
-                      </span>
+                      <span class="vp-valor-orcamento">de {{ pr.teto | currency:'BRL':'symbol':'1.2-2' }}</span>
+                      <span class="vp-valor-orcamento">saldo {{ pr.saldo | currency:'BRL':'symbol':'1.2-2' }}</span>
+                    } @else {
+                      <span class="vp-valor-orcamento">sem teto orçamentário</span>
                     }
-                    <span class="vp-produto-percent vp-produto-participacao"
-                      matTooltip="Parte do que o projeto executou no período que foi para este produto. Não é execução de orçamento.">
-                      {{ pr.pctDoExecutado | number:'1.1-1' }}% do executado
-                    </span>
-                    <span class="vp-produto-valores">
-                      <span class="text-green">{{ pr.realizado | currency:'BRL':'symbol':'1.2-2' }}</span>
-                      @if (pr.teto > 0) {
-                        <span class="muted">de {{ pr.teto | currency:'BRL':'symbol':'1.2-2' }}</span>
-                        <span class="vp-produto-saldo" [class.text-red]="pr.saldo < 0">
-                          saldo {{ pr.saldo | currency:'BRL':'symbol':'1.2-2' }}
-                        </span>
-                      }
-                    </span>
                   </div>
                 </div>
               </div>

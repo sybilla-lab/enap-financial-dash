@@ -1182,12 +1182,15 @@ export class VisaoProjetoComponent implements OnInit, OnDestroy {
       ...Array.from(realizado.keys()).filter(p => !fonte.tetos.has(p)),
     ];
 
-    const itens: ProdutoMdic[] = nomes.map(produto => {
+    const itens: ProdutoMdic[] = nomes.map((produto, i) => {
       const teto = cent(fonte.tetos.get(produto) ?? 0);
       const feito = cent(realizado.get(produto) ?? 0);
       return {
         produto,
         rotulo: this.dataService.rotuloProdutoMdic(produto),
+        // Os produtos são as ações do TED, na ordem em que o Plano de
+        // Trabalho as numera — a mesma ordem em que os tetos são lidos.
+        acao: `AÇÃO ${String(i + 1).padStart(2, '0')}`,
         teto,
         realizado: feito,
         saldo: cent(teto - feito),
@@ -1202,6 +1205,7 @@ export class VisaoProjetoComponent implements OnInit, OnDestroy {
       itens.push({
         produto: '__sem_vinculo__',
         rotulo: 'Sem produto vinculado',
+        acao: '',
         teto: 0,
         realizado: cent(semVinculo),
         saldo: 0,

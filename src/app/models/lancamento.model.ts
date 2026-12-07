@@ -405,6 +405,8 @@ export interface ProdutoMdic {
   produto: string;
   /** Nome de exibição ("Disseminação do Conhecimento"). */
   rotulo: string;
+  /** Ação do TED a que o produto corresponde ("AÇÃO 01"); vazia nos sem vínculo. */
+  acao: string;
   teto: number;
   realizado: number;
   /** teto − realizado; negativo quando a execução passa do teto. */
